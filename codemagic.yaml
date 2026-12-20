@@ -1,0 +1,73 @@
+# Codemagic CI — gera um .ipa iOS NÃO ASSINADO para sideload via AltStore.
+# Sem Mac, sem conta paga: o AltStore reassina com o seu Apple ID grátis (validade 7 dias).
+#
+# Como usar:
+#  1. Suba este repositório para o GitHub (ou GitLab/Bitbucket).
+#  2. Em codemagic.io, conecte o repo e rode o workflow "ios-sideload".
+#  3. Baixe o artefato JBLKiller-unsigned.ipa e instale pelo AltStore.
+#
+# NÃO precisa configurar signing/certificados: o build sai sem assinatura de propósito.
+
+workflows:
+  ios-sideload:
+    name: JBL Killer — IPA iOS (unsigned, p/ AltStore)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 20
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Instalar dependências (npm)
+        script: |
+          npm ci || npm install
+      - name: Build web (Vite -> dist/)
+        script: |
+          npm run build
+      - name: Adicionar plataforma iOS
+        script: |
+          npx cap add ios
+      - name: Sincronizar web + plugins para o iOS
+        script: |
+          npx cap sync ios
+      - name: Info.plist — permissão de Bluetooth + background BLE
+        script: |
+          PLIST="ios/App/App/Info.plist"
+          MSG="O JBL Killer usa Bluetooth para achar e controlar suas caixas JBL por perto."
+          PB=/usr/libexec/PlistBuddy
+          # Descrição de uso (obrigatória no iOS)
+          $PB -c "Add :NSBluetoothAlwaysUsageDescription string \"$MSG\"" "$PLIST" \
+            || $PB -c "Set :NSBluetoothAlwaysUsageDescription \"$MSG\"" "$PLIST"
+          # Chave legada (iOS < 13), inofensiva em versões novas
+          $PB -c "Add :NSBluetoothPeripheralUsageDescription string \"$MSG\"" "$PLIST" || true
+          # Background mode central (scan com tela apagada é LIMITADO no iOS, mas não atrapalha)
+          $PB -c "Add :UIBackgroundModes array" "$PLIST" || true
+          $PB -c "Add :UIBackgroundModes:0 string bluetooth-central" "$PLIST" || true
+          echo "---- Info.plist resultante ----"
+          plutil -p "$PLIST" | grep -iE "bluetooth|background" || true
+      - name: Garantir pods
+        script: |
+          cd ios/App && pod install
+      - name: Build (sem assinatura)
+        script: |
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$CM_BUILD_DIR/ddp" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+      - name: Empacotar IPA (Payload/App.app -> .ipa)
+        script: |
+          APP="$CM_BUILD_DIR/ddp/Build/Products/Release-iphoneos/App.app"
+          if [ ! -d "$APP" ]; then echo "App.app não encontrado em $APP"; exit 1; fi
+          rm -rf Payload JBLKiller-unsigned.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -r JBLKiller-unsigned.ipa Payload >/dev/null
+          echo "IPA gerado:"; ls -lh JBLKiller-unsigned.ipa
+    artifacts:
+      - JBLKiller-unsigned.ipa

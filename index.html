@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>JBL Killer</title>
+</head>
+<body>
+<div class="app">
+  <header><div class="brand">JBL<span>Killer</span></div><div id="status" class="chip">desconectado</div></header>
+  <nav>
+    <button class="tab active" data-tab="controle">Controle</button>
+    <button class="tab" data-tab="radar" id="tabRadar" hidden>Radar</button>
+    <button class="tab" data-tab="sondar">Sondar</button>
+    <button class="tab" data-tab="explorar">Explorar</button>
+    <button class="tab" data-tab="casa">Casa</button>
+    <button class="tab" data-tab="log">Log</button>
+  </nav>
+
+  <section class="panel show" id="panel-controle">
+    <div class="card">
+      <h2><span class="dot"></span>Conexão</h2>
+      <button id="connect" class="big primary">Conectar na JBL</button>
+      <button id="readeq" class="big ghost mt" disabled>Ler EQ / detectar modelo</button>
+      <button id="identify" class="big ghost mt" disabled>Identificar esta caixa (bipe/pulso)</button>
+      <p class="hint">Lê o EQ e detecta o protocolo (00DD como a Boombox 4, ou AA como a Boombox 3). O "identificar" faz a caixa conectada reagir, para você saber qual é a física.</p>
+    </div>
+    <div class="card off" id="manualCard">
+      <h2><span class="dot"></span>Equalizador</h2>
+      <div class="devinfo" id="devinfo">—</div>
+      <button id="dumpeq" class="ghost mt">Ler estado atual (detalhado)</button>
+      <button id="readinfo" class="ghost mt">Ler info (nome/MAC/bateria)</button>
+      <pre id="eqdump" style="white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.05);border-radius:8px;padding:10px;margin:8px 0 0;overflow:auto;max-height:280px"></pre>
+      <div class="presets" id="presets"></div>
+      <div class="field"><label>Aplicar um valor a todas as bandas</label>
+        <div class="inline"><input id="setall" type="number" value="0" step="1"><button id="setallBtn">Aplicar</button></div></div>
+      <div id="bands"></div>
+    </div>
+    <div class="card off" id="loopCard">
+      <h2><span class="dot"></span>Pulso (loop)</h2>
+      <p class="lead">Alterna máximo ↔ mínimo em todas as bandas, em loop.</p>
+      <div class="big-read" id="now">— dB</div>
+      <div class="row">
+        <div class="field"><label>Máximo</label><input id="max" type="number" value="6"></div>
+        <div class="field"><label>Mínimo</label><input id="min" type="number" value="-10"></div>
+      </div>
+      <div class="field"><label>Intervalo entre trocas (ms)</label><input id="interval" type="number" value="500"></div>
+      <button id="start" class="big good">Iniciar loop</button>
+      <button id="stop" class="big bad mt" disabled>Parar</button>
+      <button id="flat" class="big ghost mt">Voltar ao normal (0)</button>
+    </div>
+    <div class="card off" id="limitsCard">
+      <h2><span class="dot"></span>Testar limites reais</h2>
+      <p class="lead">Escreve um valor extremo e lê de volta o que a caixa salvou. Teste momentâneo: volta a 0 no fim. (Para deixar setado, use "Achar o mínimo real".)</p>
+      <div class="row"><button id="testMax" class="big good">Testar máximo</button><button id="testMin" class="big bad">Testar mínimo</button></div>
+      <div class="limits"><div class="box"><div class="lbl">Máximo real</div><div class="res" id="resMax">—</div></div><div class="box"><div class="lbl">Mínimo real</div><div class="res" id="resMin">—</div></div></div>
+    </div>
+    <div class="card off" id="findCard">
+      <h2><span class="dot"></span>Achar o mínimo real</h2>
+      <p class="lead">Desce o ganho passo a passo, lendo de volta, até a caixa saturar (devolver valor diferente do enviado). No fim deixa a caixa no mínimo que ela aceita.</p>
+      <div class="row">
+        <div class="field"><label>Valor inicial</label><input id="findStart" type="number" value="-1"></div>
+        <div class="field"><label>Passo</label><input id="findStep" type="number" value="1"></div>
+        <div class="field"><label>Não passar de</label><input id="findBound" type="number" value="-60"></div>
+      </div>
+      <p class="lead">Na Boombox 3 (AA) acha a saturação real (~−10). Na Boombox 4 (DD) o ganho é float e não satura na leitura — aí ele para no limite e avisa.</p>
+      <button id="findMinBtn" class="big bad">Achar mínimo</button>
+      <button id="findMinStop" class="big ghost mt" disabled>Parar</button>
+      <pre id="findMinOut" style="white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.05);border-radius:8px;padding:10px;margin:8px 0 0;overflow:auto;max-height:260px"></pre>
+    </div>
+    <div class="card danger off" id="powerCard">
+      <h2 class="d"><span class="dot"></span>Energia</h2>
+      <p class="lead" id="powerLead">Comando de desligar. A caixa deve desligar e a conexão cair; para voltar, aperte o botão físico.</p>
+      <button id="powerOff" class="big bad">Desligar caixa agora</button>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-radar">
+    <div class="card">
+      <h2><span class="dot"></span>Radar de proximidade (RSSI)</h2>
+      <p class="lead">Só no app nativo. Varre continuamente e mostra o sinal (RSSI) de cada caixa ao vivo. Ande pela casa e veja o sinal subir ao se aproximar.</p>
+      <div class="field"><label>Filtro</label>
+        <select id="scanFilter"><option value="jbl">Só JBL (pelo nome)</option><option value="all">Tudo (qualquer BLE)</option></select></div>
+      <div class="field"><label>Mostrar só acima de <b id="scanThreshVal">−90</b> dBm (proximidade)</label>
+        <div class="rangeRow"><input id="scanThresh" type="range" min="-100" max="-30" step="1" value="-90"><div class="rv" id="scanThreshRv">−90</div></div></div>
+      <button id="scanStart" class="big primary">Iniciar varredura</button>
+      <button id="scanStop" class="big bad mt" disabled>Parar</button>
+      <div id="scanList" class="mt"></div>
+    </div>
+    <div class="card">
+      <h2 class="b"><span class="dot"></span>Gráfico de proximidade</h2>
+      <p class="lead">RSSI ao longo do tempo (últimos 60 s), uma linha por caixa. Linha subindo = você está chegando perto.</p>
+      <canvas id="rssiChart" class="chart"></canvas>
+      <div class="legend" id="rssiLegend"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-sondar">
+    <div class="card off" id="probeCard">
+      <h2><span class="dot"></span>Sondar canais JBL</h2>
+      <p class="lead">Precisa estar conectado (aba Controle). Escute antes de escrever.</p>
+      <div class="row">
+        <div class="field"><label>Canal</label><select id="probeCh"><option value="com">.com (principal)</option><option value="cnl">.cnl (inexplorado)</option></select></div>
+        <div class="field"><label>&nbsp;</label><button id="listenCh" class="big ghost">Escutar 8 s</button></div>
+      </div>
+      <div class="field"><label>Varredura automática (GET — leitura segura)</label>
+        <div class="row"><input id="sweepFrom" value="0000" placeholder="de (hex)"><input id="sweepTo" value="00FF" placeholder="até (hex)"></div></div>
+      <div class="row"><button id="sweepStart" class="big good">Varrer</button><button id="sweepStop" class="big bad" disabled>Parar</button></div>
+      <div class="field mt"><label>Comando bruto (hex)</label><input id="probeHex" value="00DD010001000200000d00"></div>
+      <button id="probeSend" class="big primary">Enviar comando</button>
+      <textarea id="probeLog" class="log" readonly></textarea>
+      <button id="copyProbe" class="big ghost mt">Copiar log</button>
+    </div>
+    <div class="card off" id="recon3Card">
+      <h2><span class="dot"></span>Sondagem automática Boombox 3 (AA)</h2>
+      <p class="lead">Roda uma bateria completa de comandos AA e registra no log acima. Você só exporta.</p>
+      <button id="recon3Start" class="big good">Rodar sondagem completa</button>
+      <button id="recon3Stop" class="big bad mt" disabled>Parar</button>
+      <p class="hint">Pode fazer a caixa bipar ou desligar — isso é pista, não erro. Se a conexão cair, a varredura para sozinha.</p>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-explorar">
+    <div class="card">
+      <h2 class="b"><span class="dot"></span>Identificar aparelho</h2>
+      <p class="lead">Conecta e descobre o que é (marca, modelo, tipo).</p>
+      <div class="field"><label>Filtrar a lista</label><select id="idFilter"><option value="all">Todos</option><option value="jbl">Só JBL (pelo nome)</option></select></div>
+      <button id="idBtn" class="big blue">Identificar aparelho</button>
+      <div id="idResult" class="devinfo" style="display:none;margin-top:12px;margin-bottom:0"></div>
+    </div>
+    <div class="card">
+      <h2 class="b"><span class="dot"></span>Explorador BLE (qualquer marca)</h2>
+      <p class="lead">Conexão própria. Varre serviços e características e gera um log. No app nativo enumera TODOS os serviços (sem allowlist).</p>
+      <div class="field"><label>UUIDs extras (um por linha) — só afeta a versão web</label><textarea id="extra" rows="3" placeholder="ex.: 0000fe2c-0000-1000-8000-00805f9b34fb"></textarea></div>
+      <button id="exploreBtn" class="big blue">Conectar e explorar</button>
+      <label class="hint" style="display:block"><input type="checkbox" id="listen"> escutar notificações (8 s)</label>
+      <textarea id="log" class="log" readonly></textarea>
+      <div class="row mt"><button id="copyLog" class="big ghost">Copiar log</button><button id="dlLog" class="big blue">Baixar log</button></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-casa">
+    <div class="card" id="casaScanCard" hidden>
+      <h2><span class="dot"></span>Casa hands-free (scan automático)</h2>
+      <p class="lead">Só no app nativo. Em vez de cadastrar cada caixa, o app varre sozinho e age nas que estão perto (acima do limiar de RSSI), priorizando sempre a de sinal mais forte — a mais próxima de você.</p>
+      <label class="hint" style="display:block;margin-bottom:8px"><input type="checkbox" id="casaUseScan" checked> usar scan automático (sem cadastro)</label>
+      <div class="field"><label>Agir só acima de <b id="casaRssiVal">−65</b> dBm</label>
+        <div class="rangeRow"><input id="casaRssi" type="range" min="-100" max="-30" step="1" value="-65"><div class="rv" id="casaRssiRv">−65</div></div></div>
+      <div class="field"><label>Filtro de nome</label>
+        <select id="casaScanFilter"><option value="jbl">Só JBL</option><option value="all">Tudo (qualquer BLE)</option></select></div>
+    </div>
+    <div class="card" id="casaManualCard">
+      <h2><span class="dot"></span>Modo casa — ajustar todas</h2>
+      <p class="lead" id="casaManualLead">Cadastre cada JBL uma vez (um toque por caixa — o iPhone exige no Safari/Bluefy). Depois clique Começar e ande pela casa: reconecta sozinho em cada uma no alcance e aplica o valor. As que falharem voltam pra fila e são tentadas de novo quando você chegar perto.</p>
+      <button id="casaAdd" class="big primary">Adicionar caixa (escolher)</button>
+      <div id="casaList" class="mt"></div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>O que aplicar</h2>
+      <div class="field"><label>Modo</label>
+        <select id="casaMode">
+          <option value="fixed">Valor fixo em todas as bandas</option>
+          <option value="min">Mínimo real (desce até saturar)</option>
+          <option value="max">Máximo real (sobe até saturar)</option>
+        </select>
+      </div>
+      <div class="field" id="casaFixedWrap"><label>Valor fixo</label><input id="casaFixed" type="number" value="-10"></div>
+      <button id="casaStart" class="big good">Começar</button>
+      <button id="casaStop" class="big bad mt" disabled>Parar</button>
+      <div class="devinfo mt" id="casaStatus">parado</div>
+    </div>
+    <div class="card">
+      <h2><span class="dot"></span>Resultado por caixa</h2>
+      <pre id="casaLog" style="white-space:pre-wrap;font:12px/1.45 ui-monospace,Menlo,monospace;background:rgba(255,255,255,.05);border-radius:8px;padding:10px;margin:0;overflow:auto;max-height:320px"></pre>
+      <div class="row mt"><button id="casaCopy" class="big ghost">Copiar log</button><button id="casaClear" class="big ghost">Limpar lista e log</button></div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-log">
+    <div class="card">
+      <h2 class="b"><span class="dot"></span>Log de diagnóstico</h2>
+      <p class="lead">Registra tudo: conexão passo a passo, erros reais, comandos e notificações. Sempre copiável, mesmo desconectado.</p>
+      <textarea id="gLog" class="log" readonly style="height:320px"></textarea>
+      <div class="row mt"><button id="copyG" class="big ghost">Copiar tudo</button><button id="clearG" class="big ghost">Limpar</button></div>
+    </div>
+  </section>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

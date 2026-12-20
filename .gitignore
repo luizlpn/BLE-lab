@@ -1,0 +1,19 @@
+# deps / build
+node_modules/
+dist/
+build/
+*.log
+
+# Capacitor nativo (gerado no CI — não versionar)
+ios/
+android/
+
+# IPA / artefatos
+*.ipa
+Payload/
+
+# SO / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
