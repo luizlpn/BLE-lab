@@ -30,6 +30,16 @@ workflows:
       - name: Sincronizar web + plugins para o iOS
         script: |
           npx cap sync ios
+      - name: Deployment target 15.0 (Xcode 27 exige >= 15.0)
+        script: |
+          cd ios/App
+          # Podfile: platform iOS 15.0 (Capacitor gera 14.0, que o Xcode 27 recusa)
+          sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/" Podfile || true
+          grep -q "platform :ios" Podfile || printf "\nplatform :ios, '15.0'\n" >> Podfile
+          # App target no project.pbxproj (todas as ocorrências 14.0 -> 15.0)
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' App.xcodeproj/project.pbxproj || true
+          echo "Podfile:"; grep "platform :ios" Podfile
+          echo "pbxproj:"; grep "IPHONEOS_DEPLOYMENT_TARGET" App.xcodeproj/project.pbxproj | sort -u
       - name: Info.plist — permissão de Bluetooth + background BLE
         script: |
           PLIST="ios/App/App/Info.plist"
@@ -59,6 +69,7 @@ workflows:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             build
       - name: Empacotar IPA (Payload/App.app -> .ipa)
         script: |
