@@ -24,18 +24,25 @@ workflows:
       - name: Build web (Vite -> dist/)
         script: |
           npm run build
-      - name: Adicionar plataforma iOS
+      - name: Adicionar plataforma iOS (CocoaPods)
         script: |
-          npx cap add ios
+          # O Cap 8 usa SPM por padrao; forcamos CocoaPods (fluxo .xcworkspace + pod install,
+          # que este pipeline espera e e o mais testado para IPA unsigned).
+          npx cap add ios --packagemanager CocoaPods
       - name: Sincronizar web + plugins para o iOS
         script: |
           npx cap sync ios
       - name: Deployment target 15.0 (Xcode 27 exige >= 15.0)
         script: |
           cd ios/App
-          # Podfile: platform iOS 15.0 (Capacitor gera 14.0, que o Xcode 27 recusa)
-          sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/" Podfile || true
-          grep -q "platform :ios" Podfile || printf "\nplatform :ios, '15.0'\n" >> Podfile
+          # Podfile: platform iOS 15.0 (Capacitor gera 14.0, que o Xcode 27 recusa).
+          # So mexe se o Podfile existir — nunca cria um Podfile falso (quebra o pod install).
+          if [ -f Podfile ]; then
+            sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/" Podfile || true
+            grep -q "platform :ios" Podfile || printf "\nplatform :ios, '15.0'\n" >> Podfile
+          else
+            echo "Sem Podfile — projeto nao-CocoaPods? Pulando ajuste de Podfile."
+          fi
           # App target no project.pbxproj (todas as ocorrências 14.0 -> 15.0)
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' App.xcodeproj/project.pbxproj || true
           echo "Podfile:"; grep "platform :ios" Podfile
