@@ -13,13 +13,13 @@
     "add:ios": "cap add ios"
   },
   "dependencies": {
-    "@capacitor-community/bluetooth-le": "^7.0.0",
-    "@capacitor/app": "^7.0.0",
-    "@capacitor/core": "^7.0.0",
-    "@capacitor/ios": "^7.0.0"
+    "@capacitor-community/bluetooth-le": "^8.4.0",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/ios": "^8.7.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^7.0.0",
+    "@capacitor/cli": "^8.7.1",
     "vite": "^6.0.0"
   }
 }

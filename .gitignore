@@ -10,6 +10,7 @@ android/
 
 # IPA / artefatos
 *.ipa
+*.zip
 Payload/
 
 # SO / editor

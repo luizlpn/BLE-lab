@@ -40,6 +40,19 @@ workflows:
           sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 14.0;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' App.xcodeproj/project.pbxproj || true
           echo "Podfile:"; grep "platform :ios" Podfile
           echo "pbxproj:"; grep "IPHONEOS_DEPLOYMENT_TARGET" App.xcodeproj/project.pbxproj | sort -u
+      - name: UIScene — remover UISceneStoryboardFile + nomear o app (iOS 26+)
+        script: |
+          PLIST="ios/App/App/Info.plist"
+          PB=/usr/libexec/PlistBuddy
+          # O Cap 8 já gera SceneDelegate.swift + UIApplicationSceneManifest (o que o iOS 26+
+          # exige). A window é criada por código no SceneDelegate, então a storyboard de cena
+          # é redundante e pode conflitar — remover se o template a trouxer.
+          $PB -c "Delete :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneStoryboardFile" "$PLIST" || true
+          # Nome na tela inicial (o template vem como "My App")
+          $PB -c "Set :CFBundleDisplayName JBL Killer" "$PLIST" \
+            || $PB -c "Add :CFBundleDisplayName string \"JBL Killer\"" "$PLIST"
+          echo "---- cena/nome resultantes ----"
+          plutil -p "$PLIST" | grep -iE "scene|storyboard|displayname" || true
       - name: Info.plist — permissão de Bluetooth + background BLE
         script: |
           PLIST="ios/App/App/Info.plist"
